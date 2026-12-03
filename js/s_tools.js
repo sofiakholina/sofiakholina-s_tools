@@ -63,6 +63,51 @@ function clearImage(node, name) {
   redraw(node);
 }
 
+// Normalize saved optional filenames before the frontend scans missing media.
+// A fresh server probe is used rather than the possibly stale combo options.
+// On network/permission failure, preserve the user's selection.
+async function normalizeOptionalImages(graphData) {
+  const slots = [];
+  const seen = new Set();
+  function collect(graph) {
+    if (!graph || seen.has(graph)) return;
+    seen.add(graph);
+    for (const n of graph.nodes || []) {
+      if (n.type !== "SLoadImageOptional") continue;
+      const positional = n.widgets_values;
+      const named = n.widgets_values_named;
+      if (Array.isArray(positional) && typeof positional[0] === "string" && positional[0].trim()) {
+        slots.push({ name: positional[0], clear: () => { positional[0] = ""; } });
+      }
+      if (typeof named?.image === "string" && named.image.trim()) {
+        slots.push({ name: named.image, clear: () => { named.image = ""; } });
+      }
+    }
+    for (const sub of graph.definitions?.subgraphs || []) collect(sub);
+  }
+  collect(graphData);
+  const names = [...new Set(slots.map(s => s.name))];
+  if (!names.length) return;
+  const missing = new Set();
+  try {
+    for (let i = 0; i < names.length; i += 256) {
+      const images = names.slice(i, i + 256);
+      const res = await api.fetchApi("/s_tools/optional_images", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ images }),
+        ...(typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+          ? { signal: AbortSignal.timeout(5000) } : {}),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!Array.isArray(data?.exists) || data.exists.length !== images.length) return;
+      images.forEach((name, j) => { if (data.exists[j] === false) missing.add(name); });
+    }
+    for (const slot of slots) if (missing.has(slot.name)) slot.clear();
+  } catch { /* backend still treats missing optional images as unused */ }
+}
+
 // The empty "folder" field (= ComfyUI output folder) shows that folder's real path.
 // The workflow file keeps "" for it, so the workflow stays valid on other computers.
 let defaultDirRequest = null;
@@ -78,13 +123,24 @@ function getDefaultDir() {
 async function saveNow(node) {
   const val = (n) => node.widgets?.find((x) => x.name === n)?.value;
   try {
+    // Use the active workflow's native output state, not a global node ID or
+    // a token serialized into the workflow. No cross-workflow fallback.
+    const root = app.rootGraph ?? app.graph;
+    const key = node.graph && root && node.graph !== root && node.graph.id
+      ? `${node.graph.id}:${node.id}` : String(node.id);
+    const resultId = app.nodeOutputs?.[key]?.s_tools_result_id?.[0];
+    if (typeof resultId !== "string" || !resultId) {
+      throw new Error("No result. Run this workflow first.");
+    }
+    const linkedPrefix = node.inputs?.some((i) => i.name === "filename_prefix" && i.link != null);
     const res = await api.fetchApi("/s_tools/save_now", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        node_id: String(node.id),
+        result_id: resultId,
         format: val("format"),
-        filename_prefix: val("filename_prefix"),
+        // Use the executed prefix for linked inputs, never the stale widget value.
+        ...(linkedPrefix ? {} : { filename_prefix: val("filename_prefix") }),
         folder: val("folder") || node.__s_tools_default_dir || "",
         save_units: val("save_units") || "mm",
       }),
@@ -176,6 +232,10 @@ function notify(severity, text) {
 
 app.registerExtension({
   name: "s_tools.ui",
+
+  async beforeConfigureGraph(graphData) {
+    await normalizeOptionalImages(graphData);
+  },
 
   async beforeRegisterNodeDef(nodeType, nodeData) {
     // Only s_tools nodes get the Clear button; other packs' and core nodes stay untouched.

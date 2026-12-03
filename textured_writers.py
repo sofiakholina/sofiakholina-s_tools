@@ -55,13 +55,20 @@ def write_obj(path, name, vertices, faces, normals, uvs, png_name):
         fh.write(f"newmtl {name}_mat\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 0\nd 1\nillum 1\nmap_Kd {png_name}\n")
 
 
-def write_fbx(path, name, vertices, faces, normals, uvs, png_name, unit_cm=100.0):
+def write_fbx(path, name, vertices, faces, normals, uvs, png_name, unit_cm=100.0, polygon_sizes=None):
     """ASCII FBX 7.4: one mesh, Y-up, one material with a diffuse texture. unit_cm: 1 unit in cm (100 = meters)."""
-    vu, vi = _weld(vertices.astype(np.float32))
-    tu, ti = _weld(uvs.astype(np.float32))
-    idx = vi[faces].astype(np.int64)
-    idx[:, 2] = -idx[:, 2] - 1  # last index of each polygon is stored as ~i
-    uv_idx = ti[faces].reshape(-1)
+    if polygon_sizes is None:
+        vu, vi = _weld(vertices.astype(np.float32))
+        tu, ti = _weld(uvs.astype(np.float32))
+        idx = vi[faces].astype(np.int64)
+        idx[:, 2] = -idx[:, 2] - 1  # last index of each triangle is stored as ~i
+        uv_idx = ti[faces].reshape(-1)
+    else:
+        vu = np.asarray(vertices, dtype=np.float64)
+        idx = np.asarray(faces, dtype=np.int64).ravel().copy()
+        end = np.cumsum(polygon_sizes, dtype=np.int64) - 1
+        idx[end] = -idx[end] - 1
+        tu, uv_idx = _weld(uvs.astype(np.float32))
     geo_id, model_id, mat_id, tex_id, vid_id = 1000001, 1000002, 1000003, 1000004, 1000005
     png_abs = os.path.join(os.path.dirname(os.path.abspath(path)), png_name).replace("\\", "/")
     out = []
@@ -82,11 +89,11 @@ def write_fbx(path, name, vertices, faces, normals, uvs, png_name, unit_cm=100.0
     w("}\n")
     w("Objects:  {\n")
     w(f"\tGeometry: {geo_id}, \"Geometry::{name}\", \"Mesh\" {{\n")
-    w(f"\t\tVertices: *{vu.size} {{\n\t\t\ta: {_fmt(vu)}\n\t\t}} \n")
+    w(f"\t\tVertices: *{vu.size} {{\n\t\t\ta: {_fmt(vu, '%.17g') if polygon_sizes is not None else _fmt(vu)}\n\t\t}} \n")
     w(f"\t\tPolygonVertexIndex: *{idx.size} {{\n\t\t\ta: {_fmt(idx, '%d')}\n\t\t}} \n")
     w("\t\tGeometryVersion: 124\n")
     if normals is not None:
-        pn = normals.astype(np.float32)[faces].reshape(-1, 3)
+        pn = (normals.astype(np.float32)[faces].reshape(-1, 3) if polygon_sizes is None else np.asarray(normals, dtype=np.float32).reshape(-1, 3))
         w("\t\tLayerElementNormal: 0 {\n\t\t\tVersion: 101\n\t\t\tName: \"\"\n"
           "\t\t\tMappingInformationType: \"ByPolygonVertex\"\n\t\t\tReferenceInformationType: \"Direct\"\n")
         w(f"\t\t\tNormals: *{pn.size} {{\n\t\t\t\ta: {_fmt(pn)}\n\t\t\t}} \n\t\t}}\n")

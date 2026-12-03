@@ -1,4 +1,4 @@
-"""Dependency-free FBX mesh reader (numpy + zlib): binary 7.x and ASCII.
+"""Dependency-free FBX mesh reader (numpy + zlib): binary 7.x, legacy 6.1 static meshes, and ASCII.
 
 Reads every mesh with its UVs (first UV set) and normals, applies the full FBX node transform
 (translation, pivots, pre/post rotation, rotation order, scaling, geometric transform, parents),
@@ -175,7 +175,40 @@ def _props70(node):
     for p in (p70.children if p70 is not None else []):
         if p.name == "P" and p.props:
             out[p.props[0]] = p.props[4:] if len(p.props) > 4 else []
+    if p70 is None and node is not None:
+        p60 = node.find("Properties60")
+        for p in (p60.children if p60 is not None else []):
+            if p.name == "Property" and p.props:
+                out[p.props[0]] = p.props[3:]
     return out
+
+
+def _scene_parts(root):
+    """Shared scene indexing for FBX 7.x and embedded legacy 6.1 meshes.
+
+    Legacy Model nodes contain the mesh itself and use string connection IDs.
+    Keep the real model ID separate from the synthetic geometry ID.
+    """
+    objs = root.find("Objects")
+    if objs is None:
+        raise ValueError("FBX: no objects")
+    gs = _props70(root.find("GlobalSettings") or objs.find("GlobalSettings"))
+    models, geos, embedded = {}, {}, {}
+    for n in objs.children:
+        if n.name == "Model" and n.props:
+            mid = n.props[0]
+            models[mid] = n
+            if len(n.props) == 2 and n.props[1] == "Mesh" and n.find("Vertices") is not None:
+                gid = ("embedded_mesh", mid)
+                geos[gid] = n
+                embedded[gid] = mid
+        elif n.name == "Geometry" and len(n.props) >= 3 and n.props[2] == "Mesh":
+            geos[n.props[0]] = n
+    cons = root.find("Connections")
+    links = [(c.props[1], c.props[2]) for c in (cons.children if cons is not None else [])
+             if c.name in ("C", "Connect") and len(c.props) >= 3 and c.props[0] == "OO"]
+    links.extend(embedded.items())
+    return gs, models, geos, links
 
 
 def _arr(node, name):
@@ -280,24 +313,11 @@ def _layer(geo, name, data_key, index_key, n_ctrl, poly_ctrl):
 def load_meshes(path):
     """-> dict(vertices (N,3) meters Y-up, faces (F,3), uvs (N,2) or None, normals (N,3) or None)."""
     root = parse(path)
-    gs = _props70(root.find("GlobalSettings"))
+    gs, models, geos, links = _scene_parts(root)
     unit_m = float(gs.get("UnitScaleFactor", [1.0])[0]) / 100.0 if gs.get("UnitScaleFactor") else 0.01
     axes = _axis_matrix(gs)
-    objs = root.find("Objects")
-    if objs is None:
-        raise ValueError("FBX: no objects")
-    models, geos = {}, {}
-    for n in objs.children:
-        if n.name == "Model" and n.props:
-            models[n.props[0]] = n
-        elif n.name == "Geometry" and len(n.props) >= 3 and n.props[2] == "Mesh":
-            geos[n.props[0]] = n
     parent, geo_model = {}, {}
-    conns = root.find("Connections")
-    for c in (conns.children if conns is not None else []):
-        if c.name != "C" or len(c.props) < 3 or c.props[0] != "OO":
-            continue
-        child, par = c.props[1], c.props[2]
+    for child, par in links:
         if child in geos and par in models:
             geo_model[child] = par
         elif child in models:
