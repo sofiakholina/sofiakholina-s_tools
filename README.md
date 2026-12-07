@@ -2,87 +2,67 @@
 
 **Русский** · [English](#english)
 
-Ноды ComfyUI для загрузки, сохранения и текстурирования 3D-моделей, работы с UV-развёрткой и предпросмотра. Устанавливаются автоматически установщиком из репозиториев:
-
-- [sofiakholina-3D-Generation](https://github.com/sofiakholina/sofiakholina-3D-Generation) — генерация 3D-модели (без текстуры) по одному или нескольким видам в ComfyUI;
-- [sofiakholina-3D-Texturing](https://github.com/sofiakholina/sofiakholina-3D-Texturing) — текстурирование своей 3D-модели по 1–4 референсам в ComfyUI.
+Ноды ComfyUI для загрузки, сохранения, предпросмотра, работы с UV и текстурирования 3D-моделей. Созданы для workflow из репозиториев [3D-Generation](https://github.com/sofiakholina/sofiakholina-3D-Generation) и [3D-Texturing](https://github.com/sofiakholina/sofiakholina-3D-Texturing).
 
 ## Ноды
 
-| Нода | Что делает |
+| Нода | Функция |
 |---|---|
-| **Save 3D** | Сохраняет модель в FBX / OBJ / GLB, с текстурой (PNG рядом с FBX/OBJ, внутри GLB). Сохраняет реальный размер модели. При подключении исходной топологии сохраняет полигоны OBJ/FBX при экспорте в OBJ/FBX. Кнопки Save (сохранить последний результат без повторного запуска) и Choose folder. |
+| **Save 3D** | Сохраняет FBX / OBJ / GLB в реальном размере. Текстуры PNG сохраняются рядом с FBX/OBJ или внутри GLB. При подключении исходной топологии сохраняет полигоны при экспорте из OBJ/FBX в OBJ/FBX. **Save** сохраняет последний результат без повторного запуска, **Choose folder** выбирает папку. |
 | **Mesh Clay** | Серый материал «clay» для просмотра 3D без цветов и текстур. |
 | **Load Image (optional)** | Загрузка изображения, которую можно оставить пустой. Кнопка Clear очищает выбранное изображение. |
-| **Path to a 3D model** | Загрузка OBJ, FBX, GLB, PLY, STL по пути к файлу или перетаскиванием. New UV — новая UV-развёртка, Keep your UV — сохранить свою. Передаёт исходную топологию OBJ/FBX в Save 3D. |
+| **Path to a 3D model** | Загружает OBJ, FBX, GLB, PLY или STL по пути или перетаскиванием. **New UV** создаёт развёртку, **Keep your UV** сохраняет существующую. Передаёт исходную топологию OBJ/FBX в Save 3D. |
 | **UltraTex Bake 6/10** | Запекание текстуры по 6 или 10 видам. |
-| **Save Parts** | Сохраняет части уже сегментированной модели отдельными OBJ рядом с исходной моделью. |
-| **UltraTex — matched native conditioning** / **UltraTex — native Euler / UNO / atlas noise** | Служебные ноды подготовки данных и нативной генерации видов для UltraTex. |
-| **UltraTex — aligned native conditions** / **UltraTex — views for SUltraTexBake** | Служебные ноды подготовки условий генерации и видов для запекания. |
+| **Save Parts** | Сохраняет части уже сегментированной модели отдельными OBJ рядом с исходной моделью. При обработке нераспределённых полигонов использует `scipy`. |
+| **Служебные ноды UltraTex** | Готовят данные и виды для генерации и запекания. |
 
-Прежние ноды UltraTex Mesh, UltraTex View Gray (Klein input), UltraTex Side From Front/Back, UltraTex Photo Views (-> 6 slots), UltraTex Mesh (GGUF), UltraTex View Count (GGUF) и UltraTex Cache -> temp сохранены для совместимости со старыми workflow.
+Ноды GGUF работают с [UltraTex-ComfyUI-nodes от MostAadTech](https://github.com/Mstafa-awad/UltraTex-ComfyUI-nodes) (GPL-3.0).
 
-### Единицы в Save 3D
-
-FBX и GLB хранят реальный размер сами. У OBJ единиц нет, поэтому OBJ записывается в единицах сцены: скрытая настройка `save_units` (по умолчанию mm) должна совпадать с единицами сцены 3ds Max (Customize → Units Setup → System Unit Setup). В Nodes 2.0 скрытые настройки открываются кнопкой «Показать расширенные входные данные».
+**Единицы в Save 3D.** FBX и GLB хранят масштаб. Для OBJ выберите в `save_units` единицы сцены вашей 3D-программы. По умолчанию — mm. В Nodes 2.0 настройка доступна через «Показать расширенные входные данные».
 
 ## Ручная установка
 
-1. Закройте ComfyUI. Скачайте [main.zip](https://github.com/sofiakholina/sofiakholina-s_tools/archive/refs/heads/main.zip) (или зелёная кнопка **Code** вверху страницы → **Download ZIP**).
-2. Распакуйте архив, переименуйте папку `sofiakholina-s_tools-main` в `s_tools` и положите её в папку `custom_nodes`:
-   - Comfy Desktop: `C:\Users\<имя пользователя>\AppData\Local\Comfy-Desktop\ComfyUI-Installs\ComfyUI\ComfyUI\custom_nodes` (если установка названа иначе, замените первое `ComfyUI` после `ComfyUI-Installs` на её имя).
-   - Portable: `<папка, куда вы распаковали Portable>\ComfyUI_windows_portable\ComfyUI\custom_nodes`.
-
-   **Важно (!): внутри папки s_tools сразу должен быть набор файлов, а не ещё одна папка. Если s_tools уже установлен, не создавайте вторую копию.**
+1. Закройте ComfyUI и скачайте [main.zip](https://github.com/sofiakholina/sofiakholina-s_tools/archive/refs/heads/main.zip).
+2. Распакуйте архив, переименуйте `sofiakholina-s_tools-main` в `s_tools` и поместите папку в `custom_nodes` вашей установки ComfyUI. Важно: внутри папки сразу должен быть набор файлов, а не ещё одна папка.
 3. Запустите ComfyUI.
 
-Для основных нод Generation достаточно стандартного окружения ComfyUI. Для актуального Texturing требуется ComfyUI 0.47.1 или новее, [ComfyUI-UltraTex](https://github.com/visualbruno/ComfyUI-UltraTex) и библиотеки `trimesh`, `moderngl`, `xatlas`, `scipy`. Используйте [инструкцию Texturing](https://github.com/sofiakholina/sofiakholina-3D-Texturing/blob/main/MANUAL_INSTALL.md) или автоматический установщик. Для Save Parts при обработке нераспределённых полигонов используется `scipy`. Прежние GGUF-ноды могут требовать [UltraTex-ComfyUI-nodes](https://github.com/Mstafa-awad/UltraTex-ComfyUI-nodes); актуальный Texturing их не устанавливает.
+При обновлении замените существующую папку `s_tools`.
 
 ## Лицензия
 
-GPL-3.0 (см. [LICENSE](LICENSE)). Ноды s_tools для GGUF-варианта работают вместе с нодами MostAadTech (GPL-3.0).
+GPL-3.0 (см. [LICENSE](LICENSE)).
 
 ---
 
 <a name="english"></a>
 ## English
 
-ComfyUI nodes for loading, saving and texturing 3D models, working with UVs and previewing meshes. Installed automatically by the installers in:
-
-- [sofiakholina-3D-Generation](https://github.com/sofiakholina/sofiakholina-3D-Generation) — generate an untextured 3D model from one or more views in ComfyUI;
-- [sofiakholina-3D-Texturing](https://github.com/sofiakholina/sofiakholina-3D-Texturing) — texture your own 3D model from 1–4 reference images in ComfyUI.
+ComfyUI nodes for loading, saving, previewing, working with UVs, and texturing 3D models. Created for workflows in the [3D-Generation](https://github.com/sofiakholina/sofiakholina-3D-Generation) and [3D-Texturing](https://github.com/sofiakholina/sofiakholina-3D-Texturing) repositories.
 
 ### Nodes
 
-| Node | What it does |
+| Node | Function |
 |---|---|
-| **Save 3D** | Saves a model as FBX / OBJ / GLB with its texture (PNG next to FBX/OBJ, embedded in GLB). Preserves real-world size. When the original topology is connected, preserves OBJ/FBX polygons when exporting to OBJ/FBX. Save button (saves the last result without re-running) and Choose folder. |
-| **Mesh Clay** | Grey "clay" material for previewing 3D without colours or textures. |
-| **Load Image (optional)** | Image upload that may stay empty. Clear removes the selected image. |
-| **Path to a 3D model** | Loads OBJ, FBX, GLB, PLY or STL from a file path or by drag-and-drop. New UV creates a new UV layout; Keep your UV keeps your existing layout. Passes original OBJ/FBX topology to Save 3D. |
+| **Save 3D** | Saves FBX / OBJ / GLB at real-world scale. PNG textures are saved alongside FBX/OBJ or inside GLB. When the original topology is connected, polygons are preserved when exporting from OBJ/FBX to OBJ/FBX. **Save** saves the latest result without rerunning; **Choose folder** selects a folder. |
+| **Mesh Clay** | Grey “clay” material for viewing 3D models without colours or textures. |
+| **Load Image (optional)** | An image input that can be left empty. The Clear button clears the selected image. |
+| **Path to a 3D model** | Loads OBJ, FBX, GLB, PLY, or STL by file path or drag-and-drop. **New UV** creates a UV unwrap; **Keep your UV** preserves the existing UVs. Passes the original OBJ/FBX topology to Save 3D. |
 | **UltraTex Bake 6/10** | Bakes textures from 6 or 10 views. |
-| **Save Parts** | Saves parts of an already segmented mesh as separate OBJ files next to the source model. |
-| **UltraTex — matched native conditioning** / **UltraTex — native Euler / UNO / atlas noise** | Helper nodes for preparing inputs and native view generation for UltraTex. |
-| **UltraTex — aligned native conditions** / **UltraTex — views for SUltraTexBake** | Helper nodes for preparing generation conditions and views for baking. |
+| **Save Parts** | Saves parts of an already segmented model as separate OBJ files next to the source model. Uses `scipy` when processing unassigned polygons. |
+| **UltraTex helper nodes** | Prepare data and views for generation and baking. |
 
-The previous UltraTex Mesh, UltraTex View Gray (Klein input), UltraTex Side From Front/Back, UltraTex Photo Views (-> 6 slots), UltraTex Mesh (GGUF), UltraTex View Count (GGUF) and UltraTex Cache -> temp nodes are retained for compatibility with older workflows.
+The GGUF nodes work with [UltraTex-ComfyUI-nodes by MostAadTech](https://github.com/Mstafa-awad/UltraTex-ComfyUI-nodes) (GPL-3.0).
 
-#### Units in Save 3D
-
-FBX and GLB store the real size themselves. OBJ has no units, so OBJ is written in your scene units: the advanced setting `save_units` (default mm) must match your 3ds Max scene units (Customize → Units Setup → System Unit Setup). In Nodes 2.0, advanced settings are shown with the "Show advanced inputs" button.
+**Units in Save 3D.** FBX and GLB store scale. For OBJ, set `save_units` to match the scene units in your 3D application. The default is mm. In Nodes 2.0, the setting is available through “Show advanced inputs”.
 
 ### Manual install
 
-1. Close ComfyUI. Download [main.zip](https://github.com/sofiakholina/sofiakholina-s_tools/archive/refs/heads/main.zip) (or click the green **Code** button at the top of the page → **Download ZIP**).
-2. Unpack it, rename the `sofiakholina-s_tools-main` folder to `s_tools` and put it into the `custom_nodes` folder:
-   - Comfy Desktop: `C:\Users\<user name>\AppData\Local\Comfy-Desktop\ComfyUI-Installs\ComfyUI\ComfyUI\custom_nodes` (if your installation has a different name, replace the first `ComfyUI` after `ComfyUI-Installs` with that name).
-   - Portable: `<folder where you unpacked Portable>\ComfyUI_windows_portable\ComfyUI\custom_nodes`.
-
-   **Important: the files must be directly inside the s_tools folder, not in another nested folder. If s_tools is already installed, do not create a second copy.**
+1. Close ComfyUI and download [main.zip](https://github.com/sofiakholina/sofiakholina-s_tools/archive/refs/heads/main.zip).
+2. Extract the archive, rename `sofiakholina-s_tools-main` to `s_tools`, and place the folder in `custom_nodes` in your ComfyUI installation. Important: the files must be directly inside the folder, not inside another nested folder.
 3. Start ComfyUI.
 
-The main Generation nodes use the standard ComfyUI environment. Current Texturing requires ComfyUI 0.47.1 or later, [ComfyUI-UltraTex](https://github.com/visualbruno/ComfyUI-UltraTex) and the `trimesh`, `moderngl`, `xatlas`, `scipy` libraries. Follow the [Texturing manual installation instructions](https://github.com/sofiakholina/sofiakholina-3D-Texturing/blob/main/MANUAL_INSTALL.md#english) or use its automatic installer. Save Parts uses `scipy` when processing unassigned faces. The previous GGUF nodes may require [UltraTex-ComfyUI-nodes](https://github.com/Mstafa-awad/UltraTex-ComfyUI-nodes); current Texturing does not install it.
+When updating, replace the existing `s_tools` folder.
 
 ### License
 
-GPL-3.0 (see [LICENSE](LICENSE)). The GGUF helper nodes work together with MostAadTech's nodes (GPL-3.0).
+GPL-3.0 (see [LICENSE](LICENSE)).
